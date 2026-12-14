@@ -1,0 +1,35 @@
+name: build-and-push
+on:
+  push:
+    branches: [dev, test, main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the image tag
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "TAG=latest" >> "$GITHUB_ENV"
+          else
+            echo "TAG=${{ github.ref_name }}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build
+        run: docker build --no-cache --pull -t "wetpaint/signal-cli:$TAG" .
+
+      - name: Tag with signal-cli version
+        run: |
+          VERSION="$(docker run --rm --entrypoint cat "wetpaint/signal-cli:$TAG" /signal-cli-version)"
+          docker tag "wetpaint/signal-cli:$TAG" "wetpaint/signal-cli:$TAG-$VERSION"
+
+      - name: Login and push
+        env:
+          DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
+          DOCKER_HUB_PASSWORD: ${{ secrets.DOCKER_HUB_PASSWORD }}
+        run: |
+          echo "$DOCKER_HUB_PASSWORD" | docker login -u "$DOCKER_HUB_USERNAME" --password-stdin
+          docker push --all-tags wetpaint/signal-cli
