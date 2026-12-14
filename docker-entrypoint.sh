@@ -1,7 +1,22 @@
 #!/bin/bash
 set -euo pipefail
 
-DATA=/root/.local/share/signal-cli
+DATA=/config
+PUID="${PUID:-1000}"
+PGID="${PGID:-1000}"
+
+# Drop privileges if started as root; if started with --user, just run as that user
+if [ "$(id -u)" = "0" ]; then
+  mkdir -p "$DATA"
+  if [ "$(stat -c '%u:%g' "$DATA")" != "$PUID:$PGID" ]; then
+    echo "==> Setting ownership of $DATA to $PUID:$PGID"
+    chown -R "$PUID:$PGID" "$DATA"
+  fi
+  DROP=(setpriv --reuid="$PUID" --regid="$PGID" --clear-groups)
+else
+  DROP=()
+fi
+export HOME="$DATA"
 
 get_name() {
   # Order: explicit argument > LINK_NAME env var > interactive prompt
@@ -21,7 +36,7 @@ do_link() {
   local name
   name="$(get_name "${1:-}")"
   echo "==> Linking as '$name'. In Signal: Settings > Linked devices > Link new device"
-  signal-cli link -n "$name" | while IFS= read -r line; do
+  "${DROP[@]}" signal-cli --config "$DATA" link -n "$name" | while IFS= read -r line; do
     echo "$line"
     case "$line" in
       sgnl://*) printf '%s' "$line" | qrencode -t ANSIUTF8 ;;
@@ -46,4 +61,4 @@ if [ "${1:-}" = "daemon" ]; then
   fi
 fi
 
-exec signal-cli "$@"
+exec "${DROP[@]}" signal-cli --config "$DATA" "$@"
