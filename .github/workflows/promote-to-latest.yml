@@ -1,0 +1,24 @@
+name: promote-to-latest
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Login
+        env:
+          DOCKER_HUB_USERNAME: ${{ secrets.DOCKER_HUB_USERNAME }}
+          DOCKER_HUB_PASSWORD: ${{ secrets.DOCKER_HUB_PASSWORD }}
+        run: echo "$DOCKER_HUB_PASSWORD" | docker login -u "$DOCKER_HUB_USERNAME" --password-stdin
+
+      - name: Retag dev as latest
+        run: |
+          docker pull wetpaint/signal-cli:dev
+          VERSION="$(docker run --rm --entrypoint cat wetpaint/signal-cli:dev /signal-cli-version)"
+          docker buildx imagetools create \
+            -t wetpaint/signal-cli:latest \
+            -t "wetpaint/signal-cli:latest-$VERSION" \
+            wetpaint/signal-cli:dev
