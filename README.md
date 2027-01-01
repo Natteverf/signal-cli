@@ -18,6 +18,7 @@ services:
     command: ["daemon", "--http", "127.0.0.1:8080"]
     volumes:
       - ./signal-cli:/config
+
 ```
 
 **Required information:**
@@ -36,3 +37,7 @@ When that is complete you will see a message: ``Associated with: +01234567890``.
 **Regular Use:** Bring up the docker compose stack using ``docker compose up -d`` to run it.
 
 **Relinking to a new phone number:** Bring down the docker compose stack using ``docker compose stop`` and then repeat the First Use step to relink, once complete carry on with Regular Use.
+
+**Optional for letting Hermes-Agent create and attach files in Signal** add the following line to both signal-cli and hermes-agent containers in the docker-compose.yml to provide a shared location that is reference-able in both file systems.
+      - ./hermes-files:/shared
+After the folder has been created on the host, make sure to change the ownership by running *chown 1000 ./hermes-files* from within the stack location. Make sure to inform the hermes-agent that /shared is the path that is visible to both file systems.
